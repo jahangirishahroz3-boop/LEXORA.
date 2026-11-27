@@ -1,0 +1,38 @@
+name: Build LEXORA APK
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install libraries
+        run: |
+          npm init -y
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 d3-array@3.2.4 d3-geo@3.1.1 topojson-client@3.1.0 world-atlas@2.0.2
+          mkdir -p www/lib
+          cp node_modules/d3-array/dist/d3-array.min.js node_modules/d3-geo/dist/d3-geo.min.js node_modules/topojson-client/dist/topojson-client.min.js www/lib/
+          (printf 'window.LAND='; cat node_modules/world-atlas/land-110m.json; printf ';') > www/lib/land.js
+      - name: Create Android project
+        run: |
+          npx cap init LEXORA com.lexora.app --web-dir www
+          npx cap add android
+          mkdir -p assets
+          cp "$(ls *.png | head -1)" assets/icon-only.png || true
+          npx @capacitor/assets generate --android --iconBackgroundColor '#3a0093' || true
+          npx cap sync android
+      - name: Build APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LEXORA-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
